@@ -11,6 +11,8 @@ pub mod convert;
 pub use convert::to_taffy_style;
 #[doc(inline)]
 pub use convert::to_taffy_style_in;
+#[doc(inline)]
+pub use convert::to_taffy_style_with_grid_tracks;
 
 pub mod writing_mode;
 pub use style::logical_geometry::WritingMode;

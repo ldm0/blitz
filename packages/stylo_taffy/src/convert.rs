@@ -957,11 +957,51 @@ pub fn to_taffy_style_in(
 }
 
 pub fn to_taffy_style(style: &stylo::ComputedValues) -> taffy::Style<Atom> {
+    to_taffy_style_with_grid_tracks(style, true)
+}
+
+/// Convert a style with optional Grid container track lists, line names and
+/// areas. The containing grid can still use the resulting item's placement.
+pub fn to_taffy_style_with_grid_tracks(
+    style: &stylo::ComputedValues,
+    include_grid_tracks: bool,
+) -> taffy::Style<Atom> {
+    #[cfg(not(feature = "grid"))]
+    let _ = include_grid_tracks;
+
     let display = style.clone_display();
     let pos = style.get_position();
     let margin = style.get_margin();
     let padding = style.get_padding();
     let border = style.get_border();
+
+    #[cfg(feature = "grid")]
+    let (
+        grid_template_rows,
+        grid_template_columns,
+        grid_template_row_names,
+        grid_template_column_names,
+        grid_template_areas,
+        grid_auto_rows,
+        grid_auto_columns,
+    ) = if include_grid_tracks {
+        let collect_line_names = |template: &stylo::GridTemplateComponent| {
+            grid_template_line_names(template).map_or_else(Vec::new, |lines| {
+                lines.map(|names| names.cloned().collect()).collect()
+            })
+        };
+        (
+            grid_template_tracks(&pos.grid_template_rows),
+            grid_template_tracks(&pos.grid_template_columns),
+            collect_line_names(&pos.grid_template_rows),
+            collect_line_names(&pos.grid_template_columns),
+            grid_template_areas(&pos.grid_template_areas),
+            grid_auto_tracks(&pos.grid_auto_rows),
+            grid_auto_tracks(&pos.grid_auto_columns),
+        )
+    } else {
+        Default::default()
+    };
 
     taffy::Style {
         dummy: core::marker::PhantomData,
@@ -1070,30 +1110,19 @@ pub fn to_taffy_style(style: &stylo::ComputedValues) -> taffy::Style<Atom> {
         #[cfg(feature = "grid")]
         grid_auto_flow: self::grid_auto_flow(pos.grid_auto_flow),
         #[cfg(feature = "grid")]
-        grid_template_rows: self::grid_template_tracks(&pos.grid_template_rows),
+        grid_template_rows,
         #[cfg(feature = "grid")]
-        grid_template_columns: self::grid_template_tracks(&pos.grid_template_columns),
+        grid_template_columns,
         #[cfg(feature = "grid")]
-        grid_template_row_names: match self::grid_template_line_names(&pos.grid_template_rows) {
-            Some(iter) => iter
-                .map(|line_name_set| line_name_set.cloned().collect::<Vec<_>>())
-                .collect::<Vec<_>>(),
-            None => Vec::new(),
-        },
+        grid_template_row_names,
         #[cfg(feature = "grid")]
-        grid_template_column_names: match self::grid_template_line_names(&pos.grid_template_columns)
-        {
-            Some(iter) => iter
-                .map(|line_name_set| line_name_set.cloned().collect::<Vec<_>>())
-                .collect::<Vec<_>>(),
-            None => Vec::new(),
-        },
+        grid_template_column_names,
         #[cfg(feature = "grid")]
-        grid_template_areas: self::grid_template_areas(&pos.grid_template_areas),
+        grid_template_areas,
         #[cfg(feature = "grid")]
-        grid_auto_rows: self::grid_auto_tracks(&pos.grid_auto_rows),
+        grid_auto_rows,
         #[cfg(feature = "grid")]
-        grid_auto_columns: self::grid_auto_tracks(&pos.grid_auto_columns),
+        grid_auto_columns,
         #[cfg(feature = "grid")]
         grid_row: taffy::Line {
             start: self::grid_line(&pos.grid_row_start),
